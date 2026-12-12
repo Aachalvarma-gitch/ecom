@@ -1,0 +1,40 @@
+{
+  "$schema": "https://opencode.ai/config.json",
+  "name": "final-project",
+  "description": "Full-stack e-commerce application",
+  "defaultAgent": "orchestrator",
+  "agents": {
+    "orchestrator": {
+      "description": "Coordinates backend, frontend, mobile, and security tasks.",
+      "mode": "subagent",
+      "color": "blue"
+    },
+    "backend": {
+      "description": "Handles API, database, and security implementation.",
+      "mode": "subagent",
+      "color": "green"
+    },
+    "frontend": {
+      "description": "Builds React web UI and dashboards.",
+      "mode": "subagent",
+      "color": "purple"
+    },
+    "mobile": {
+      "description": "Implements Expo/React Native mobile app features.",
+      "mode": "subagent",
+      "color": "orange"
+    },
+    "security": {
+      "description": "Ensures OWASP API hardening, auth, and rate limiting.",
+      "mode": "subagent",
+      "color": "red"
+    }
+  },
+  "skills": [
+    "backend-standards",
+    "frontend-standards",
+    "mobile-standards",
+    "security-hardening",
+    "ci-integration"
+  ]
+}

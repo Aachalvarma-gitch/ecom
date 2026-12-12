@@ -1,0 +1,15 @@
+
+> web@0.0.0 lint
+> oxlint
+
+src/components/charts/BarChart.jsx:3:5: error: Expected a semicolon or an implicit semicolon after a statement, but found none help: Try inserting a semicolon here
+src/pages/login/Login.jsx:8:8: warning eslint(no-unused-vars): Identifier 'PublicNavbar' is imported but never used. help: Consider removing this import.
+src/pages/login/Login.jsx:17:22: warning eslint(no-unused-vars): Variable 'isLoading' is declared but never used. Unused variables should start with a '_'. help: Consider removing this declaration.
+src/pages/login/Login.jsx:17:32: warning eslint(no-unused-vars): Variable 'isSuccess' is declared but never used. Unused variables should start with a '_'. help: Consider removing this declaration.
+src/pages/login/Login.jsx:17:42: warning eslint(no-unused-vars): Variable 'isError' is declared but never used. Unused variables should start with a '_'. help: Consider removing this declaration.
+src/pages/login/Login.jsx:17:50: warning eslint(no-unused-vars): Variable 'error' is declared but never used. Unused variables should start with a '_'. help: Consider removing this declaration.
+src/components/charts/LineChart.jsx:3:5: error: Expected a semicolon or an implicit semicolon after a statement, but found none help: Try inserting a semicolon here
+src/pages/admin-dashboard/AdminDashboard.jsx:8:5: error: Expected a semicolon or an implicit semicolon after a statement, but found none help: Try inserting a semicolon here
+src/redux/slices/auth.slice.js:14:24: warning eslint(no-unused-vars): Parameter 'payload' is declared but never used. Unused parameters should start with a '_'. help: Consider removing this parameter.
+src/redux/slices/auth.slice.js:28:77: warning eslint(no-unused-vars): Parameter 'payload' is declared but never used. Unused parameters should start with a '_'. help: Consider removing this parameter.
+src/pages/admin-product/AdminProduct.jsx:366:38: warning react(refs): Cannot access refs during render help: React refs are values that are not needed for rendering. Refs should only be accessed outside of render, such as in event handlers or effects. Accessing a ref value (the `current` property) during render can cause your component not to update as expected
