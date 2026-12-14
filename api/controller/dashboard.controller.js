@@ -1,7 +1,6 @@
-const { sql } = require("drizzle-orm")
+const { sql, eq, ne, and, gte, desc } = require("drizzle-orm")
 const db = require("../config/db")
 const { order, product, customer } = require("../models")
-const rateLimit = require("../middleware/rateLimit.middleware")
 
 const getDashboard = async (req, res) => {
   try {
@@ -18,115 +17,140 @@ const getDashboard = async (req, res) => {
       granularity = "month"
     }
 
+    // Helper: optional lower-bound filter on an order timestamp column.
+    const withinRange = (column) => (fromDate ? gte(column, fromDate) : undefined)
+
     // ---- KPIs (all‑time, not range) ----
     const [totalProducts] = await db.select({ count: sql`count(*)`.mapWith(Number) }).from(product)
     const [totalCustomers] = await db.select({ count: sql`count(*)`.mapWith(Number) }).from(customer)
-    const [activeCustomers] = await db.select({ count: sql`count(*)`.mapWith(Number) }).from(customer).where(sql`${customer.status} = 'active'`)
-    const [lowStockCount] = await db.select({ count: sql`count(*)`.mapWith(Number) }).from(product).where(sql`${product.stock} <= 5`)
-
-    // ---- Order metrics (may use range) ----
-    const orderWhere = fromDate ? sql`${order.created_id} >= ${fromDate}` : undefined
-    const orderConditions = orderWhere ? [sql`${order.created_id} >= ${fromDate}`] : []
-
-    const [pendingOrders] = await db.select({ count: sql`count(*)`.mapWith(Number) })
-      .from(order)
-      .where(sql`${order.status} IN ('placed','confirmed','shipped')${orderWhere ? ` AND ${orderWhere}` : ``}`)
-
-    const [completedOrders] = await db.select({ count: sql`count(*)`.mapWith(Number) })
-      .from(order)
-      .where(sql`${order.status} = 'delivered'${orderWhere ? ` AND ${orderWhere}` : ``}`)
-
-    const [cancelledOrders] = await db.select({ count: sql`count(*)`.mapWith(Number) })
-      .from(order)
-      .where(sql`${order.status} = 'cancelled'${orderWhere ? ` AND ${orderWhere}` : ``}`)
-
-    // Revenue = sum(price * qty) for delivered orders (optionally range filtered)
-    const [revenueResult] = await db.select({ revenue: sql`coalesce(sum(${product.price} * ${order.qty}),0)`.mapWith(Number) })
-      .from(order)
-      .leftJoin(product, eq(order.product_id, product.id))
-      .where(sql`${order.status} = 'delivered'${orderWhere ? ` AND ${orderWhere}` : ``}`)
-
-    const [unitsSold] = await db.select({ units: sql`coalesce(sum(${order.qty}),0)`.mapWith(Number) })
-      .from(order)
-      .where(sql`${order.status} != 'cancelled'${orderWhere ? ` AND ${orderWhere}` : ``}`)
-
-    // ---- Trends (monthly buckets) ----
-    const bucket = granularity === "day"
-      ? sql`date_trunc('day', ${order.created_id})`
-      : sql`date_trunc('month', ${order.created_id})`
-
-    // monthly sales revenue (delivered)
-    const monthlyRevenueRows = await db.select({
-      period: bucket,
-      revenue: sql`coalesce(sum(${product.price} * ${order.qty}),0)`.mapWith(Number),
-      orders: sql`count(distinct ${order.id})`.mapWith(Number),
-    })
-      .from(order)
-      .leftJoin(product, eq(order.product_id, product.id))
-      .where(sql`${order.status} = 'delivered'${fromDate ? ` AND ${fromDate}` : ``}`)
-      .groupBy(bucket)
-      .orderBy(bucket)
-
-    // orders over time (all statuses)
-    const monthlyOrdersRows = await db.select({
-      period: bucket,
-      count: sql`count(distinct ${order.id})`.mapWith(Number),
-    })
-      .from(order)
-      .where(fromDate ? sql`${order.created_id} >= ${fromDate}` : undefined)
-      .groupBy(bucket)
-      .orderBy(bucket)
-
-    // user registration trends
-    const monthlyUsersRows = await db.select({
-      period: bucket,
-      count: sql`count(distinct ${customer.id})`.mapWith(Number),
-    })
+    const [activeCustomers] = await db
+      .select({ count: sql`count(*)`.mapWith(Number) })
       .from(customer)
-      .where(fromDate ? sql`${customer.createdAt} >= ${fromDate}` : undefined)
-      .groupBy(bucket)
-      .orderBy(bucket)
+      .where(eq(customer.status, "active"))
+    const [lowStockCount] = await db
+      .select({ count: sql`count(*)`.mapWith(Number) })
+      .from(product)
+      .where(sql`${product.stock} <= 5`)
 
-    // status distribution (within range)
-    const statusDistributionRows = await db.select({
-      status: sql`${order.status}`,
-      count: sql`count(*)`.mapWith(Number),
-    })
+    // ---- Order metrics (optionally range filtered) ----
+    const [pendingOrders] = await db
+      .select({ count: sql`count(*)`.mapWith(Number) })
       .from(order)
-      .where(fromDate ? sql`${order.created_id} >= ${fromDate}` : undefined)
+      .where(
+        and(
+          sql`${order.status} IN ('placed','confirmed','shipped')`,
+          withinRange(order.created_id),
+        ),
+      )
+
+    const [completedOrders] = await db
+      .select({ count: sql`count(*)`.mapWith(Number) })
+      .from(order)
+      .where(and(eq(order.status, "delivered"), withinRange(order.created_id)))
+
+    const [cancelledOrders] = await db
+      .select({ count: sql`count(*)`.mapWith(Number) })
+      .from(order)
+      .where(and(eq(order.status, "cancelled"), withinRange(order.created_id)))
+
+    // Revenue = sum(price * qty) for delivered orders.
+    const [revenueResult] = await db
+      .select({
+        revenue: sql`coalesce(sum(${product.price} * ${order.qty}),0)`.mapWith(Number),
+      })
+      .from(order)
+      .leftJoin(product, eq(order.product_id, product.id))
+      .where(and(eq(order.status, "delivered"), withinRange(order.created_id)))
+
+    const [unitsSold] = await db
+      .select({ units: sql`coalesce(sum(${order.qty}),0)`.mapWith(Number) })
+      .from(order)
+      .where(and(ne(order.status, "cancelled"), withinRange(order.created_id)))
+
+    // ---- Trends (day/month buckets) ----
+    // The bucket expression must reference the column of the table being
+    // grouped, so orders and customers use their own timestamp column.
+    const orderBucket =
+      granularity === "day"
+        ? sql`date_trunc('day', ${order.created_id})`
+        : sql`date_trunc('month', ${order.created_id})`
+    const customerBucket =
+      granularity === "day"
+        ? sql`date_trunc('day', ${customer.createdAt})`
+        : sql`date_trunc('month', ${customer.createdAt})`
+
+    const monthlyRevenueRows = await db
+      .select({
+        period: orderBucket,
+        revenue: sql`coalesce(sum(${product.price} * ${order.qty}),0)`.mapWith(Number),
+        orders: sql`count(distinct ${order.id})`.mapWith(Number),
+      })
+      .from(order)
+      .leftJoin(product, eq(order.product_id, product.id))
+      .where(and(eq(order.status, "delivered"), withinRange(order.created_id)))
+      .groupBy(orderBucket)
+      .orderBy(orderBucket)
+
+    const monthlyOrdersRows = await db
+      .select({
+        period: orderBucket,
+        count: sql`count(distinct ${order.id})`.mapWith(Number),
+      })
+      .from(order)
+      .where(withinRange(order.created_id))
+      .groupBy(orderBucket)
+      .orderBy(orderBucket)
+
+    const monthlyUsersRows = await db
+      .select({
+        period: customerBucket,
+        count: sql`count(distinct ${customer.id})`.mapWith(Number),
+      })
+      .from(customer)
+      .where(withinRange(customer.createdAt))
+      .groupBy(customerBucket)
+      .orderBy(customerBucket)
+
+    const statusDistributionRows = await db
+      .select({
+        status: sql`${order.status}`,
+        count: sql`count(*)`.mapWith(Number),
+      })
+      .from(order)
+      .where(withinRange(order.created_id))
       .groupBy(sql`${order.status}`)
       .orderBy(sql`${order.status}`)
 
-    // top products by quantity (non‑cancelled) – range filtered
-    const topProductsRows = await db.select({
-      productId: order.product_id,
-      productName: product.name,
-      totalQty: sql`sum(${order.qty})`.mapWith(Number),
-      totalRevenue: sql`sum(${product.price} * ${order.qty})`.mapWith(Number),
-    })
+    const topProductsRows = await db
+      .select({
+        productId: order.product_id,
+        productName: product.name,
+        totalQty: sql`sum(${order.qty})`.mapWith(Number),
+        totalRevenue: sql`sum(${product.price} * ${order.qty})`.mapWith(Number),
+      })
       .from(order)
       .leftJoin(product, eq(order.product_id, product.id))
-      .where(fromDate ? sql`${order.status} != 'cancelled' AND ${order.created_id} >= ${fromDate}` : sql`${order.status} != 'cancelled'`)
+      .where(and(ne(order.status, "cancelled"), withinRange(order.created_id)))
       .groupBy(order.product_id, product.name)
       .orderBy(sql`sum(${order.qty}) DESC`)
       .limit(5)
 
-    // category distribution (all products, not range filtered)
-    const categoryDistributionRows = await db.select({
-      category: product.category,
-      count: sql`count(*)`.mapWith(Number),
-    })
+    const categoryDistributionRows = await db
+      .select({
+        category: product.category,
+        count: sql`count(*)`.mapWith(Number),
+      })
       .from(product)
       .groupBy(product.category)
 
-    // recent orders (last 5, regardless of range, show basic info)
-    const recentOrdersRows = await db.select({
-      id: order.id,
-      status: order.status,
-      createdAt: order.created_id,
-      productName: product.name,
-      qty: order.qty,
-    })
+    const recentOrdersRows = await db
+      .select({
+        id: order.id,
+        status: order.status,
+        createdAt: order.created_id,
+        productName: product.name,
+        qty: order.qty,
+      })
       .from(order)
       .leftJoin(product, eq(order.product_id, product.id))
       .orderBy(desc(order.id))
@@ -134,6 +158,7 @@ const getDashboard = async (req, res) => {
 
     return res.status(200).json({
       message: "dashboard data success",
+      range: { days, granularity, fromDate },
       kpis: {
         totalProducts: totalProducts.count,
         totalCustomers: totalCustomers.count,

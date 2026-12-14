@@ -2,8 +2,7 @@ const { eq } = require("drizzle-orm");
 const db = require("../config/db");
 const admin = require("../models/admin");
 const bcrypt=require('bcryptjs')
-const jwt=require("jsonwebtoken")
-
+const jwt=require("jsonwebtoken");
 
 const adminLogin = async (req, res) => {
     try {

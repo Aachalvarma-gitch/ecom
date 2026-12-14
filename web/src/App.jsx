@@ -11,6 +11,12 @@ import AdminUsers from './pages/admin-users/AdminUsers';
 import AdminOrders from './pages/admin-orders/AdminOrders';
 import AdminNavbar from './components/admin-navbar/AdminNavbar';
 import AdminProtected from './components/admin-protected';
+import CustomerProtected from './components/customer-protected';
+import CustomerLogin from './pages/customer-login/CustomerLogin';
+import CustomerDashboard from './pages/customer-dashboard/CustomerDashboard';
+import CustomerOrders from './pages/customer-orders/CustomerOrders';
+import CustomerOrderDetail from './pages/customer-order-detail/CustomerOrderDetail';
+import CustomerProfile from './pages/customer-profile/CustomerProfile';
 const App = () => {
   return <>
     
@@ -22,6 +28,24 @@ const App = () => {
           <Route path='cart' element={<Cart />} />
           <Route path='order' element={<Order />} />
           <Route path='login' element={<Login />} />
+
+          {/* Customer email-OTP authentication */}
+          <Route path='customer/login' element={<CustomerLogin />} />
+
+          {/* Customer area – protected by the httpOnly cookie session */}
+          <Route
+            path='customer'
+            element={
+              <CustomerProtected>
+                <Outlet />
+              </CustomerProtected>
+            }
+          >
+            <Route index element={<CustomerDashboard />} />
+            <Route path='orders' element={<CustomerOrders />} />
+            <Route path='orders/:id' element={<CustomerOrderDetail />} />
+            <Route path='profile' element={<CustomerProfile />} />
+          </Route>
         </Route>
         <Route path='/admin' element={<AdminProtected> <AdminNavbar /> <Outlet /> </AdminProtected>}>
           <Route index element={<AdminDashboard />} />

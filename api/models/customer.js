@@ -20,8 +20,11 @@ const customer = pgTable(
         status: text().notNull().default("active"),
         tokenVersion: integer("token_version").notNull().default(0),
         createdAt: timestamp("created_at").defaultNow(),
+        // OTP challenge state. `otp` stores a keyed hash, never the raw code.
         otp: text(),
         otpExpiry: timestamp("otp_expiry"),
+        otpAttempts: integer("otp_attempts").notNull().default(0),
+        otpLastSentAt: timestamp("otp_last_sent_at"),
     },
     (table) => [index("customer_status_idx").on(table.status)]
 )

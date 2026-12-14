@@ -117,7 +117,7 @@ export const adminApi = createApi({
     }),
     readDashboard: builder.query({
       query: (days) => ({
-        url: `/admin/dashboard${days ? `?days=${days}` : ''}`,
+        url: `/dashboard${days ? `?days=${days}` : ''}`,
         method: 'GET',
         credentials: 'include',
       }),

@@ -9,6 +9,7 @@
 ## Conventions
 
 - **Environment**: All required values (`EXPO_PUBLIC_API_URL`, `EXPO_PUBLIC_API_VERSION`, `EXPO_PUBLIC_REQUEST_TIMEOUT`, `DATABASE_URL`, `JWT_SECRET`, `ADMIN_*`, `CLOUDINARY_*`) must be present in the corresponding `.env` file. Missing required vars cause the process to exit early with a clear error message.
+  - **Email OTP (API)**: `EMAIL` + `EMAIL_PASS` (existing Gmail SMTP) are reused by `api/utils/email.js`. Optional OTP tuning: `APP_NAME` (default `ShopEase`), `OTP_LENGTH` (6), `OTP_EXPIRY_MINUTES` (10), `OTP_RESEND_COOLDOWN` (60s), `OTP_MAX_ATTEMPTS` (5). Never expose these to the web/mobile bundles.
 - **Rate limiting**: In‑memory fixed‑window limiter (15 min window, 1000 requests global). Per‑route limits can be added via the `rateLimit` middleware.
 - **Security headers**: `security.middleware.js` sets `X-Content-Type-Options`, `X-Frame-Options`, `Referrer-Policy`, `Permissions-Policy`, `Cross-Origin-Resource-Policy`, and (prod) `Strict‑Transport‑Security`.
 - **Auth**:
@@ -20,6 +21,13 @@
 - **Pagination**: `parsePagination` utility (page ≥ 1, limit ≤ 100). All list endpoints use it.
 - **Body size**: `express.json({ limit: "1mb" })` + `express.urlencoded({ extended: false, limit: "1mb" })`.
 - **CORS**: Origins whitelisted from `FRONTEND_URL`/`FRONTEND_LOCAL_URL`/`FRONTEND_LIVE_URL`. Credentials true, methods `GET POST PUT PATCH DELETE OPTIONS`, allowed headers `Content-Type Authorization`.
+
+## Customer email OTP authentication
+
+- Endpoints live in `api/routes/customer.route.js` (mounted at `/customer`) and are backed by `api/controller/customer.controller.js`. The legacy `/auth/customer/send-otp` + `/auth/customer/verify-otp` paths delegate to the same controllers.
+- Flow: send-otp (registered email only) → hash stored in `customer.otp` (HMAC-SHA256) with `otp_expiry`, `otp_attempts`, `otp_last_sent_at` → verify-otp (expiry + attempt + one-time-use checks) → rotates `token_version` → issues JWT.
+- Web auth uses the httpOnly `customer_token` cookie; mobile auth uses the Bearer token returned by verify-otp stored in SecureStore. Both guards are in `api/middleware/customer.middleware.js` and require `role: "customer"`.
+- Web UI: `web/src/pages/customer-*` + `web/src/redux/services/customer.service.js`. Mobile UI: `mobile/src/screens/*` + `mobile/src/services/api/customerApi.js`.
 
 ## Common commands (run from repo root)
 

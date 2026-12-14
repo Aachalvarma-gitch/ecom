@@ -21,6 +21,16 @@ const config = {
     CLOUDINARY_API_KEY: process.env.CLOUDINARY_API_KEY,
     CLOUDINARY_API_SECRET: process.env.CLOUDINARY_API_SECRET,
     CLOUDINARY_CLOUD_NAME: process.env.CLOUDINARY_CLOUD_NAME,
+
+    EMAIL:process.env.EMAIL,
+    EMAIL_PASS:process.env.EMAIL_PASS,
+
+    // ---- Customer OTP authentication ----
+    APP_NAME: process.env.APP_NAME || "ShopEase",
+    OTP_LENGTH: Number.parseInt(process.env.OTP_LENGTH, 10) || 6,
+    OTP_EXPIRY_MINUTES: Number.parseInt(process.env.OTP_EXPIRY_MINUTES, 10) || 10,
+    OTP_RESEND_COOLDOWN: Number.parseInt(process.env.OTP_RESEND_COOLDOWN, 10) || 60,
+    OTP_MAX_ATTEMPTS: Number.parseInt(process.env.OTP_MAX_ATTEMPTS, 10) || 5,
 }
 
 if (!config.JWT_SECRET) {
